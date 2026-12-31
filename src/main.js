@@ -179,25 +179,68 @@ function smallHouse(x, z, color, accent, facing = 'front') {
   const width = 8 + rand() * 2.5;
   const depth = 7 + rand() * 2;
   const height = 3.8 + rand() * 1.1;
-  addSolid(x,z,width+1.5,depth+1.5);
+  const style = Math.floor(rand() * 4);
+  addSolid(x,z,width+2.2,depth+2.2);
   const frontZ = facing === 'front' ? z - depth / 2 - 0.09 : z + depth / 2 + 0.09;
-  box(width, height, depth, mat(color), x, 0.22, z);
-  // Sloped-looking roof made from a broad roof cap and raised ridge.
-  box(width + 0.7, 0.42, depth + 0.7, mat(0x343b5d), x, height + 0.22, z);
-  box(width * 0.52, 0.22, 0.38, mat(0x596080), x, height + 0.57, z);
-  // Warm front windows and a clearly visible entrance.
-  for (const side of [-1, 1]) {
-    box(1.55, 1.45, 0.12, mat(0xffd9a8, 0xffb65c, 0.75), x + side * 2.35, 1.55, frontZ, false);
-    box(0.09, 1.55, 0.1, mat(0x343b5d), x + side * 2.35, 1.5, frontZ - 0.08, false);
+  const wallMat = mat(color);
+  const roofMat = mat([0x343b5d,0x48506f,0x59465f,0x3d5368][style]);
+  const trimMat = mat(0xeee2d3);
+  if (style === 3) {
+    // Octagonal cottage with a turret-like roof.
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(width*0.48,width*0.53,height,8),wallMat);
+    body.position.set(x,0.22+height/2,z); body.castShadow=true; body.receiveShadow=true; scene.add(body);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(width*0.62,2.7,8),roofMat);
+    roof.position.set(x,height+1.55,z); roof.castShadow=true; scene.add(roof);
+  } else {
+    box(width,height,depth,wallMat,x,0.22,z);
+    if (style === 0) {
+      // Classic pitched gable roof: two visibly sloping roof panels.
+      const angle = Math.atan2(1.9,width/2);
+      const panelW = Math.sqrt((width/2)*(width/2)+1.9*1.9)+0.35;
+      for (const side of [-1,1]) {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(panelW,0.32,depth+0.85),roofMat);
+        panel.position.set(x+side*width*0.25,height+0.22+0.92,z);
+        panel.rotation.z=side*angle; panel.castShadow=true; panel.receiveShadow=true; scene.add(panel);
+      }
+      box(0.22,0.35,depth+0.9,trimMat,x,height+1.95,z,false);
+    } else if (style === 1) {
+      // Four-sided hip roof instead of a flat rectangular cap.
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(width,depth)*0.72,2.5,4),roofMat);
+      roof.rotation.y=Math.PI/4; roof.position.set(x,height+1.42,z); roof.castShadow=true; scene.add(roof);
+    } else {
+      // Modern split-level home with a raised roof section and a side wing.
+      box(width+0.65,0.35,depth+0.65,roofMat,x,height+0.22,z);
+      box(width*0.42,1.15,depth*0.48,mat(0x69728e),x+width*0.28,height+0.45,z+depth*0.12);
+      box(width*0.5,0.28,depth*0.54,mat(0x252d4b),x+width*0.28,height+1.58,z+depth*0.12);
+    }
+    // Small front porch canopy and supports add a second silhouette.
+    if (style === 0 || style === 2) {
+      box(2.6,0.22,1.65,roofMat,x,3.05,frontZ-0.65,false);
+      for (const side of [-1,1]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,2.8,8),trimMat);
+        post.position.set(x+side*1.05,1.62,frontZ-1.25); scene.add(post);
+      }
+    }
   }
-  box(1.25, 2.15, 0.18, mat(0x34304e), x, 0.22, frontZ - 0.03, false);
-  box(0.14, 0.14, 0.12, mat(0xffd36c, 0xffb83e, 1.4), x + 0.38, 1.2, frontZ - 0.15, false);
-  line(width + 0.2, 0.16, 0.14, accent, x, height - 0.25, frontZ - 0.13);
-  // Small garden wall and planter.
-  box(width + 1.4, 0.6, 0.35, mat(0x58617b), x, 0.22, frontZ - 2.1, false);
-  box(1.5, 0.45, 1.1, mat(0x315d58), x - 3.4, 0.22, z - 1, false);
+  // Varied window shapes and a clear entrance on the street-facing side.
+  for (const side of [-1,1]) {
+    if ((style+side) % 2 === 0) {
+      const window = new THREE.Mesh(new THREE.CircleGeometry(0.58,12),mat(0xffd9a8,0xffb65c,0.75));
+      window.position.set(x+side*2.35,2.35,frontZ-0.08); scene.add(window);
+      const frame = new THREE.Mesh(new THREE.TorusGeometry(0.59,0.07,6,16),trimMat);
+      frame.position.copy(window.position); scene.add(frame);
+    } else {
+      box(1.55,1.45,0.12,mat(0xffd9a8,0xffb65c,0.75),x+side*2.35,1.55,frontZ,false);
+      box(0.09,1.55,0.1,trimMat,x+side*2.35,1.5,frontZ-0.08,false);
+    }
+  }
+  box(1.25,2.15,0.18,mat(0x34304e),x,0.22,frontZ-0.03,false);
+  box(0.14,0.14,0.12,mat(0xffd36c,0xffb83e,1.4),x+0.38,1.2,frontZ-0.15,false);
+  line(width+0.2,0.16,0.14,accent,x,height-0.25,frontZ-0.13);
+  // Small garden wall and planter keep the house frontage cosy.
+  box(width+1.4,0.6,0.35,mat(0x58617b),x,0.22,frontZ-2.1,false);
+  box(1.5,0.45,1.1,mat(0x315d58),x-3.4,0.22,z-1,false);
 }
-
 function cornerStore(x, z, accent) {
   box(10, 4.8, 8, mat(0x69728e), x, 0.22, z);
   box(10.5, 0.5, 8.5, mat(0x343b5d), x, 5.02, z);
