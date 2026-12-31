@@ -224,6 +224,92 @@ cornerStore(92, -5, 0x28e7ff);
 smallHouse(-92, 27, 0x8c819f, 0xffb45e);
 smallHouse(92, -28, 0x7b8e9b, 0x70f5d0);
 
+// Animated street life: compact electric cars, pedestrians and visible shop interiors.
+const animatedCars = [];
+function makeCar(x, z, color, axis = 'x', speed = 7, direction = 1) {
+  const car = new THREE.Group();
+  const bodyMat = mat(color, color, 0.16);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.35, 2.25), bodyMat);
+  body.position.y = 1.05; car.add(body);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.05, 1.85), mat(0x9deaff, 0x397da8, 0.4));
+  cabin.position.set(-0.25, 2.05, 0); car.add(cabin);
+  const bumper = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.28,2.2),mat(0xeafaff,0xeafaff,0.5));
+  bumper.position.set(2.42,0.85,0); car.add(bumper);
+  for (const wx of [-1.55,1.55]) for (const wz of [-1.12,1.12]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.48,0.48,0.28,12),mat(0x171b2b));
+    wheel.rotation.x = Math.PI/2; wheel.position.set(wx,0.55,wz); car.add(wheel);
+  }
+  const head = new THREE.PointLight(0xfff0bd,1.4,10); head.position.set(2.4,1.1,0); car.add(head);
+  car.position.set(x,0,z); if(axis==='z') car.rotation.y=Math.PI/2;
+  scene.add(car); animatedCars.push({car,axis,speed,direction});
+}
+makeCar(-112,-7,0xff62d5,'x',8,1);
+makeCar(112,29,0x28e7ff,'x',6,-1);
+makeCar(-7,-112,0xffb45e,'z',7,1);
+makeCar(29,112,0x8d8aff,'z',6,-1);
+
+const pedestrians = [];
+function makePerson(x,z,shirt,phase=0) {
+  const person = new THREE.Group();
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42,0.85,4,8),mat(shirt));
+  torso.position.y=1.55; person.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.38,12,10),mat(0xffd0ad));
+  head.position.y=2.45; person.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.4,12,8),mat(0x30263b));
+  hair.scale.set(1,0.55,1); hair.position.set(0,2.65,0); person.add(hair);
+  for (const side of [-1,1]) {
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.16,0.62,3,6),mat(0x343b5d));
+    leg.position.set(side*0.2,0.55,0); person.add(leg);
+  }
+  person.position.set(x,0,z); scene.add(person);
+  pedestrians.push({person,phase,originX:x,originZ:z});
+}
+makePerson(-18,5,0xff8acb,0);
+makePerson(18,7,0x6ee5ff,1.8);
+makePerson(-20,-34,0xffc46e,3.2);
+makePerson(20,36,0x9c8aff,4.4);
+makePerson(-94,12,0x70f5d0,2.4);
+makePerson(94,-16,0xff9cbe,5.1);
+
+// Shelves and counter silhouettes visible through the big shop windows.
+function addShopInterior(x,z) {
+  for (let row=0;row<2;row++) {
+    box(0.22,2.2,0.5,mat(0x343b5d),x-2.5+row*2.2,0.55,z-2.9,false);
+    for (let level=0;level<3;level++) {
+      box(1.65,0.12,0.55,mat(0xb7c4df),x-2.5+row*2.2,0.85+level*0.62,z-2.9,false);
+      for (let item=0;item<3;item++) {
+        const colors=[0xffb45e,0x70f5d0,0xff62d5];
+        box(0.28,0.42,0.28,mat(colors[(item+level)%3],colors[(item+level)%3],0.35),x-3.05+row*2.2+item*0.48,0.98+level*0.62,z-3.25,false);
+      }
+    }
+  }
+  box(2.5,0.85,1.0,mat(0x856b83),x+2.5,0.45,z-2.1,false);
+}
+addShopInterior(-26,-25);
+addShopInterior(27,-25);
+addShopInterior(-92,5);
+addShopInterior(92,-5);
+
+function animateStreetLife(time, delta) {
+  for (const item of animatedCars) {
+    const span = 230;
+    if(item.axis==='x') {
+      item.car.position.x += item.speed*item.direction*delta;
+      if(item.car.position.x > 118) item.car.position.x=-118;
+      if(item.car.position.x < -118) item.car.position.x=118;
+    } else {
+      item.car.position.z += item.speed*item.direction*delta;
+      if(item.car.position.z > 118) item.car.position.z=-118;
+      if(item.car.position.z < -118) item.car.position.z=118;
+    }
+  }
+  for (const p of pedestrians) {
+    p.person.position.x=p.originX+Math.sin(time*0.45+p.phase)*2.2;
+    p.person.position.z=p.originZ+Math.cos(time*0.38+p.phase)*1.8;
+    p.person.position.y=Math.abs(Math.sin(time*3+p.phase))*0.07;
+  }
+}
+
 // Central landmark tower, with a glowing crown.
 tower(0, -5, 12, 12, 63, 101);
 const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(2.1, 0), mat(0xff62d5,0xff168e,2.4));
@@ -324,6 +410,6 @@ function updateWalk(delta) {
   updateWalkCamera();
 }
 
-function animate() { requestAnimationFrame(animate); updateWalk(clock.getDelta()); renderer.render(scene,camera); }
+function animate() { requestAnimationFrame(animate); const delta=clock.getDelta(); updateWalk(delta); animateStreetLife(clock.elapsedTime,delta); renderer.render(scene,camera); }
 animate();
 addEventListener('resize', () => { camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
