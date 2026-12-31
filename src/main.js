@@ -436,13 +436,30 @@ function animateStreetLife(time, delta) {
       if(item.car.position.z < -118) item.car.position.z=118;
     }
   }
-  for (const p of pedestrians) {
-    p.person.position.x=p.originX+Math.sin(time*0.45+p.phase)*2.2;
-    p.person.position.z=p.originZ+Math.cos(time*0.38+p.phase)*1.8;
+  for (let i=0;i<pedestrians.length;i++) {
+    const p=pedestrians[i];
     const step=Math.sin(time*5+p.phase)*0.32;
     p.person.position.y=Math.abs(Math.sin(time*3+p.phase))*0.07;
     p.leftArm.rotation.x=step; p.rightArm.rotation.x=-step;
     p.leftLeg.rotation.x=-step*0.65; p.rightLeg.rotation.x=step*0.65;
+    if (i===0 || i===1) {
+      // Two friends pause on the plaza and face one another as they chat.
+      const side=i===0?-1:1;
+      p.person.position.x=-16+side*2.4;
+      p.person.position.z=5.5+Math.sin(time*1.1)*0.12;
+      p.person.rotation.y=i===0?-Math.PI/2:Math.PI/2;
+      const gesture=Math.sin(time*2.1+p.phase)*0.28;
+      p.leftArm.rotation.z=-0.18+gesture;
+      p.rightArm.rotation.z=0.18-gesture;
+      p.person.position.y=Math.abs(Math.sin(time*1.7+p.phase))*0.035;
+    } else {
+      // Other townspeople stroll around their own sidewalk spots.
+      p.person.position.x=p.originX+Math.sin(time*0.45+p.phase)*2.2;
+      p.person.position.z=p.originZ+Math.cos(time*0.38+p.phase)*1.8;
+      p.person.rotation.y=Math.atan2(-Math.cos(time*0.38+p.phase),Math.sin(time*0.45+p.phase));
+      p.leftArm.rotation.z=-0.16+step*0.25;
+      p.rightArm.rotation.z=0.16-step*0.25;
+    }
   }
 }
 
