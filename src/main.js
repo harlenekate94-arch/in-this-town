@@ -395,6 +395,7 @@ function makePerson(x,z,shirt,phase=0,look={}) {
   }
   person.position.set(x,0,z); scene.add(person);
   pedestrians.push({person,phase,originX:x,originZ:z,leftArm,rightArm,leftLeg,rightLeg});
+  return person;
 }
 makePerson(-18,5,0xff8acb,0,{hair:0x302238,hairStyle:1,accessory:'bow',skirt:true,trim:0xffd2e6,pants:0x76516d});
 makePerson(18,7,0x6ee5ff,1.8,{hair:0x171b2b,hairStyle:0,accessory:'strap',trim:0xe8faff,pants:0x394a70});
@@ -404,6 +405,15 @@ makePerson(-94,12,0x70f5d0,2.4,{hair:0x3c294d,hairStyle:3,accessory:'strap',trim
 makePerson(94,-16,0xff9cbe,5.1,{hair:0x8a4f35,hairStyle:0,accessory:'bow',skirt:true,trim:0xffe3ec,pants:0x694b62});
 makePerson(-60,18,0xffd36c,6.2,{hair:0x171b2b,hairStyle:2,accessory:'tie',trim:0xfff0c9,pants:0x38465f});
 makePerson(46,-18,0xb8a0ff,7.1,{hair:0x5b3429,hairStyle:3,accessory:'strap',trim:0xf0eaff,pants:0x46415d});
+
+// Episode 01 lead actors: reuse the same cute character builder, but keep
+// these two out of the town's ambient pedestrian wandering.
+const miaActor = makePerson(-18,5,0xff8acb,0,{hair:0x302238,hairStyle:1,accessory:'bow',skirt:true,trim:0xffd2e6,pants:0x76516d});
+const miaMotion = pedestrians.pop();
+const strangerActor = makePerson(15,5,0x6ee5ff,1.8,{hair:0x171b2b,hairStyle:0,accessory:'strap',trim:0xe8faff,pants:0x394a70});
+const strangerMotion = pedestrians.pop();
+miaActor.visible = false;
+strangerActor.visible = false;
 // Shelves and counter silhouettes visible through the big shop windows.
 function addShopInterior(x,z) {
   for (let row=0;row<2;row++) {
@@ -590,6 +600,148 @@ function updateWalk(delta) {
   syncShopButtons();
 }
 
-function animate() { requestAnimationFrame(animate); const delta=clock.getDelta(); updateWalk(delta); animateStreetLife(clock.elapsedTime,delta); renderer.render(scene,camera); }
+
+// IN THIS TOWN — Episode 01 cinematic sequence.
+// Play this mode to record the four scenes as a continuous 2:45 episode.
+let cinematic = false;
+let episodeTime = 0;
+let episodePaused = false;
+let episodeComplete = false;
+const episodePeople = pedestrians.slice(0);
+const episodeStart = document.createElement('section');
+episodeStart.className = 'episode-start';
+episodeStart.innerHTML = '<div class="episode-start-card"><p class="episode-kicker">IN THIS TOWN PRESENTS</p><h2>THE GIRL WHO<br>DOESN\'T EXIST</h2><p>EPISODE 01 · A CINEMATIC MYSTERY</p><button id="play-episode">PLAY EPISODE 01</button><small>Approx. 2 minutes 45 seconds</small></div>';
+app.appendChild(episodeStart);
+const episodeHud = document.createElement('div');
+episodeHud.className = 'episode-hud';
+episodeHud.innerHTML = '<div class="episode-top"><span id="episode-scene">SCENE 1 · JUST AN ORDINARY DAY</span><span id="episode-clock">00:00 / 02:45</span></div><div id="episode-caption" class="episode-caption"></div><div id="episode-alert" class="episode-alert"></div><div id="episode-phone" class="episode-phone"></div><div class="episode-controls"><button id="episode-pause">PAUSE</button><button id="episode-restart">RESTART</button><button id="episode-exit">EXIT CINEMATIC</button></div>';
+app.appendChild(episodeHud);
+const episodeEnd = document.createElement('section');
+episodeEnd.className = 'episode-end';
+episodeEnd.innerHTML = '<div class="episode-end-card"><p class="episode-kicker">IN THIS TOWN</p><h2>TO BE<br>CONTINUED...</h2><p>EPISODE 02 COMING SOON</p><button id="episode-replay">REPLAY EPISODE</button><button id="episode-back">BACK TO TOWN</button></div>';
+app.appendChild(episodeEnd);
+const sceneLabel = episodeHud.querySelector('#episode-scene');
+const clockLabel = episodeHud.querySelector('#episode-clock');
+const captionLabel = episodeHud.querySelector('#episode-caption');
+const alertLabel = episodeHud.querySelector('#episode-alert');
+const phoneLabel = episodeHud.querySelector('#episode-phone');
+const pauseButton = episodeHud.querySelector('#episode-pause');
+const lerp = (a,b,t) => a + (b-a)*THREE.MathUtils.clamp(t,0,1);
+const subtitles = [
+  [2,7,'Every town has its own stories.'],
+  [8,14,'Some are about love. Some are about friendship.'],
+  [15,23,'But in this town... some stories are never meant to be told.'],
+  [25,34,'MIA: Another normal day. Same streets, same people... nothing ever changes around here.'],
+  [39,45,'CITIZEN 1: Hey! Did you guys see that?'],
+  [46,51,'CITIZEN 2: What is that supposed to mean?'],
+  [57,72,'MIA: What...? That\'s impossible.'],
+  [78,83,'STRANGER: Mia...'],
+  [84,90,'MIA: Do I know you?'],
+  [91,97,'STRANGER: You need to leave. Now.'],
+  [98,104,'MIA: What? Why? What\'s happening?'],
+  [106,116,'STRANGER: Because... you\'re not supposed to be alive.'],
+  [118,124,'MIA: What did you just say?'],
+  [132,140,'MIA: Who am I?!'],
+  [143,153,'STRANGER: If you want to know the truth... come with me.'],
+  [157,164,'Sometimes... the truth is more dangerous than a lie.']
+];
+function resetEpisodeActors() {
+  miaActor.position.set(-18,0,5); miaActor.rotation.set(0,0,0); miaActor.visible=true;
+  strangerActor.position.set(15,0,5); strangerActor.rotation.set(0,0,0); strangerActor.visible=true;
+  miaMotion.leftArm.rotation.set(0,0,-0.16); miaMotion.rightArm.rotation.set(0,0,0.16);
+  strangerMotion.leftArm.rotation.set(0,0,-0.16); strangerMotion.rightArm.rotation.set(0,0,0.16);
+}
+function startEpisode() {
+  cinematic=true; episodeTime=0; episodePaused=false; episodeComplete=false;
+  app.classList.add('cinematic-mode');
+  episodeStart.classList.add('hidden'); episodeEnd.classList.remove('visible');
+  episodeHud.classList.add('visible');
+  episodePeople.forEach(p=>p.person.visible=false);
+  resetEpisodeActors();
+  player.set(0,5,25); yaw=0; pitch=0;
+  pauseButton.textContent='PAUSE';
+}
+function exitEpisode() {
+  cinematic=false; episodePaused=false; episodeComplete=false;
+  app.classList.remove('cinematic-mode');
+  episodeHud.classList.remove('visible'); episodeEnd.classList.remove('visible');
+  episodeStart.classList.remove('hidden');
+  episodePeople.forEach(p=>p.person.visible=true);
+  miaActor.visible=false; strangerActor.visible=false;
+  camera.position.set(0,12,48); camera.lookAt(0,2,0);
+  updateWalkCamera();
+}
+function restartEpisode(){ startEpisode(); }
+episodeStart.querySelector('#play-episode').addEventListener('click',startEpisode);
+pauseButton.addEventListener('click',()=>{ episodePaused=!episodePaused; pauseButton.textContent=episodePaused?'RESUME':'PAUSE'; });
+episodeHud.querySelector('#episode-restart').addEventListener('click',restartEpisode);
+episodeHud.querySelector('#episode-exit').addEventListener('click',exitEpisode);
+episodeEnd.querySelector('#episode-replay').addEventListener('click',startEpisode);
+episodeEnd.querySelector('#episode-back').addEventListener('click',exitEpisode);
+function updateEpisode(delta) {
+  if (episodePaused || episodeComplete) return;
+  episodeTime=Math.min(165,episodeTime+delta);
+  const t=episodeTime;
+  const fadeIn=THREE.MathUtils.smoothstep(t,0,4);
+  let camX=0,camY=6,camZ=18,targetX=0,targetY=2,targetZ=5;
+  let miaX=-18,miaZ=5,strangerX=15,strangerZ=5;
+  let sceneName='SCENE 1 · JUST AN ORDINARY DAY';
+  alertLabel.classList.remove('show'); phoneLabel.classList.remove('show');
+  alertLabel.textContent=''; phoneLabel.textContent='';
+  if(t<35){
+    const walk=THREE.MathUtils.smoothstep(t,5,32);
+    miaX=lerp(-18,-8,walk);
+    camX=miaX-5; camY=5.1; camZ=13.5; targetX=miaX; targetY=2.2; targetZ=4.5;
+    miaActor.rotation.y=0;
+    miaMotion.leftArm.rotation.x=Math.sin(t*5)*0.22;
+    miaMotion.rightArm.rotation.x=-Math.sin(t*5)*0.22;
+    miaActor.position.y=Math.abs(Math.sin(t*4))*0.045;
+  } else if(t<75){
+    sceneName='SCENE 2 · THE WARNING';
+    miaX=-8; camX=-13; camY=5.4; camZ=13; targetX=-4; targetY=2.3; targetZ=5;
+    alertLabel.innerHTML='⚠ WARNING<br><span>ONE PERSON IN THIS TOWN<br>DOES NOT EXIST.</span>';
+    alertLabel.classList.add('show');
+    if(t>53){ phoneLabel.textContent='IDENTITY NOT FOUND'; phoneLabel.classList.add('show'); }
+    miaActor.rotation.y=0;
+    miaActor.rotation.z=Math.sin(t*8)*0.025;
+  } else if(t<125){
+    sceneName='SCENE 3 · THE STRANGER';
+    const approach=THREE.MathUtils.smoothstep(t,83,111);
+    miaX=-7; strangerX=lerp(15,1.8,approach);
+    camX=lerp(1,0,approach); camY=5.5; camZ=18; targetX=-1.5; targetY=2.1; targetZ=5;
+    miaActor.rotation.y=0; strangerActor.rotation.y=Math.PI;
+    strangerMotion.leftArm.rotation.x=Math.sin(t*3)*0.12;
+    strangerMotion.rightArm.rotation.x=-Math.sin(t*3)*0.12;
+  } else {
+    sceneName='SCENE 4 · THE TWIST';
+    miaX=-7; strangerX=1.8;
+    const close=THREE.MathUtils.smoothstep(t,126,136);
+    camX=lerp(-4.5,-7.8,close); camY=lerp(5,4.1,close); camZ=lerp(15,9,close);
+    targetX=-7; targetY=2.85; targetZ=5;
+    alertLabel.innerHTML='SYSTEM ALERT<br><span>SUBJECT MIA: DELETION IN PROGRESS.</span>';
+    alertLabel.classList.add('show');
+    phoneLabel.textContent='SUBJECT MIA: DELETION IN PROGRESS'; phoneLabel.classList.add('show');
+    miaActor.rotation.z=Math.sin(t*13)*0.045;
+    strangerActor.rotation.y=Math.PI;
+  }
+  miaActor.position.x=miaX; miaActor.position.z=miaZ;
+  strangerActor.position.x=strangerX; strangerActor.position.z=strangerZ;
+  const bob=Math.sin(t*3)*0.025;
+  miaActor.position.y+=bob;
+  camera.position.set(camX,camY,camZ);
+  camera.lookAt(targetX,targetY,targetZ);
+  const line=subtitles.find(item=>t>=item[0]&&t<=item[1]);
+  captionLabel.textContent=line?line[2]:'';
+  sceneLabel.textContent=sceneName;
+  const secs=Math.floor(t);
+  clockLabel.textContent=String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0')+' / 02:45';
+  if(t>=165){
+    episodeComplete=true;
+    episodeHud.classList.remove('visible');
+    episodeEnd.classList.add('visible');
+  }
+}
+
+function animate() { requestAnimationFrame(animate); const delta=clock.getDelta(); if(cinematic){updateEpisode(delta);} else {updateWalk(delta);animateStreetLife(clock.elapsedTime,delta);} renderer.render(scene,camera); }
 animate();
 addEventListener('resize', () => { camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
