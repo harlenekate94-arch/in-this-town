@@ -709,7 +709,7 @@ function updateEpisode(delta) {
     const approach=THREE.MathUtils.smoothstep(t,83,111);
     miaX=-7; strangerX=lerp(15,1.8,approach);
     camX=lerp(1,0,approach); camY=5.5; camZ=18; targetX=-1.5; targetY=2.1; targetZ=5;
-    miaActor.rotation.y=0; strangerActor.rotation.y=Math.PI;
+    miaActor.rotation.y=-Math.PI/2; strangerActor.rotation.y=Math.PI/2;
     strangerMotion.leftArm.rotation.x=Math.sin(t*3)*0.12;
     strangerMotion.rightArm.rotation.x=-Math.sin(t*3)*0.12;
   } else {
@@ -721,8 +721,8 @@ function updateEpisode(delta) {
     alertLabel.innerHTML='SYSTEM ALERT<br><span>SUBJECT MIA: DELETION IN PROGRESS.</span>';
     alertLabel.classList.add('show');
     phoneLabel.textContent='SUBJECT MIA: DELETION IN PROGRESS'; phoneLabel.classList.add('show');
-    miaActor.rotation.z=Math.sin(t*13)*0.045;
-    strangerActor.rotation.y=Math.PI;
+    miaActor.rotation.y=Math.PI; miaActor.rotation.z=Math.sin(t*13)*0.045;
+    strangerActor.rotation.y=Math.PI/2;
   }
   miaActor.position.x=miaX; miaActor.position.z=miaZ;
   strangerActor.position.x=strangerX; strangerActor.position.z=strangerZ;
