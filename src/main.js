@@ -125,15 +125,17 @@ function tower(x, z, w, d, h, index) {
 let seed = 89;
 function rand() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
 let index = 0;
-// Irregular building heights and varied silhouettes make the skyline feel like a real city.
-for (let x = -84; x <= 84; x += 18) {
-  for (let z = -90; z <= 90; z += 18) {
-    if (Math.abs(x) < 13 || Math.abs(z) < 13) continue;
+// Buildings sit on orderly block-centre lots, aligned to the street grid.
+// Keeping every tower inside its own lot leaves the avenues and intersections clear.
+const lotCentres = [-79.5, -43.5, -7.5, 28.5, 64.5, 100.5];
+for (const x of lotCentres) {
+  for (const z of lotCentres) {
+    if (Math.abs(x) < 17 || Math.abs(z) < 17) continue;
     const distance = Math.hypot(x, z);
-    const w = 9 + rand() * 5;
-    const d = 9 + rand() * 5;
-    const h = distance < 58 ? 24 + rand() * 34 : 12 + rand() * 23;
-    tower(x + (rand() - 0.5) * 4, z + (rand() - 0.5) * 4, w, d, h, index++);
+    const w = 10.5 + rand() * 2.5;
+    const d = 10.5 + rand() * 2.5;
+    const h = distance < 58 ? 24 + rand() * 30 : 13 + rand() * 20;
+    tower(x, z, w, d, h, index++);
   }
 }
 
@@ -212,23 +214,25 @@ function cornerStore(x, z, accent) {
   box(0.12, 1.8, 2.4, mat(0xffd9a8, 0xffb65c, 0.55), x + 5.08, 1.8, z + 1.2, false);
 }
 
-// Two small residential and retail pockets at the edge of downtown.
-const neighbourhoodSpots = [
-  [-108,-92],[-108,-72],[-108,-50],[-108,48],[-108,70],[-108,92],
-  [108,-92],[108,-70],[108,-48],[108,48],[108,70],[108,92],
-  [-88,-108],[-62,-108],[-36,-108],[36,-108],[62,-108],[88,-108],
-  [-88,108],[-62,108],[-36,108],[36,108],[62,108],[88,108]
+// Straight, evenly spaced neighbourhood rows: homes and stores follow the avenue
+// instead of sitting at random angles or spilling into the road.
+const avenueRows = [
+  { x: -108, zs: [-96,-72,-48,48,72,96] },
+  { x: 108, zs: [-96,-72,-48,48,72,96] }
 ];
-neighbourhoodSpots.forEach(([x,z], i) => {
-  if (i % 4 === 1) cornerStore(x, z, shopColors[i % shopColors.length]);
-  else smallHouse(x, z, houseColors[i % houseColors.length], shopColors[i % shopColors.length]);
-});
-
-// A few standalone kiosks and cafes soften the transition from skyscrapers to homes.
-cornerStore(-92, 5, 0xff62d5);
-cornerStore(92, -5, 0x28e7ff);
-smallHouse(-92, 27, 0x8c819f, 0xffb45e);
-smallHouse(92, -28, 0x7b8e9b, 0x70f5d0);
+let frontageIndex = 0;
+for (const row of avenueRows) {
+  for (const z of row.zs) {
+    const i = frontageIndex++;
+    if (i % 3 === 1) cornerStore(row.x, z, shopColors[i % shopColors.length]);
+    else smallHouse(row.x, z, houseColors[i % houseColors.length], shopColors[i % shopColors.length]);
+  }
+}
+// A second neat row of small shops and homes along the far edge of town.
+for (const x of [-84,-60,-36,36,60,84]) {
+  cornerStore(x, -108, shopColors[frontageIndex % shopColors.length]);
+  frontageIndex++;
+}
 
 // Animated street life: compact electric cars, pedestrians and visible shop interiors.
 const animatedCars = [];
