@@ -302,28 +302,108 @@ makeCar(-7,-112,0xffb45e,'z',7,1);
 makeCar(29,112,0x8d8aff,'z',6,-1);
 
 const pedestrians = [];
-function makePerson(x,z,shirt,phase=0) {
+const skinTones = [0xffd1b0,0xf2bd98,0xe5a47e,0xffdfc5,0xc98768];
+const hairTones = [0x302238,0x5b3429,0x171b2b,0x8a4f35,0x3c294d,0x76523b];
+function makePerson(x,z,shirt,phase=0,look={}) {
   const person = new THREE.Group();
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42,0.85,4,8),mat(shirt));
-  torso.position.y=1.55; person.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.38,12,10),mat(0xffd0ad));
-  head.position.y=2.45; person.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.4,12,8),mat(0x30263b));
-  hair.scale.set(1,0.55,1); hair.position.set(0,2.65,0); person.add(hair);
+  const skin = mat(look.skin ?? skinTones[Math.floor(rand()*skinTones.length)]);
+  const hairColor = mat(look.hair ?? hairTones[Math.floor(rand()*hairTones.length)]);
+  const outfit = mat(shirt);
+  const trim = mat(look.trim ?? 0xffd5a1);
+  const pants = mat(look.pants ?? 0x343b5d);
+  const shoeMat = mat(look.shoes ?? 0xf4e9df);
+  const capsule = (radius,length,material,x,y,z) => {
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(radius,length,5,10),material);
+    m.position.set(x,y,z); m.castShadow=true; person.add(m); return m;
+  };
+  // Big rounded head and soft cheeks for a cute toy-like silhouette.
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.57,20,16),skin);
+  head.scale.set(0.94,1.04,0.88); head.position.set(0,2.78,0); head.castShadow=true; person.add(head);
+  const cheekMat = mat(0xff9caa,0xff718d,0.18);
   for (const side of [-1,1]) {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.16,0.62,3,6),mat(0x343b5d));
-    leg.position.set(side*0.2,0.55,0); person.add(leg);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.13,12,10),cheekMat);
+    cheek.position.set(side*0.34,2.58,-0.43); person.add(cheek);
+  }
+  // Eyes, highlights, brows and a tiny smile face toward the street.
+  for (const side of [-1,1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075,12,10),mat(0x292236));
+    eye.scale.set(0.82,1.25,0.55); eye.position.set(side*0.19,2.86,-0.49); person.add(eye);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.022,8,8),mat(0xffffff));
+    glint.position.set(side*0.19-0.018,2.89,-0.526); person.add(glint);
+    const brow = new THREE.Mesh(new THREE.SphereGeometry(0.09,10,8),hairColor);
+    brow.scale.set(1.7,0.28,0.4); brow.position.set(side*0.19,3.04,-0.47); person.add(brow);
+  }
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.105,0.022,6,14,Math.PI),mat(0x874f55));
+  smile.position.set(0,2.58,-0.49); smile.rotation.z=Math.PI; person.add(smile);
+  // Hair cap, back volume and individual fringe pieces; vary the silhouette.
+  const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.59,16,12),hairColor);
+  backHair.scale.set(1.02,0.95,0.92); backHair.position.set(0,3.05,0.12); person.add(backHair);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.59,18,12),hairColor);
+  cap.scale.set(1.02,0.58,0.94); cap.position.set(0,3.22,-0.04); person.add(cap);
+  const hairStyle = look.hairStyle ?? Math.floor(rand()*4);
+  if (hairStyle === 0 || hairStyle === 2) {
+    for (let i=-2;i<=2;i++) {
+      const bang = new THREE.Mesh(new THREE.SphereGeometry(0.19,10,8),hairColor);
+      bang.scale.set(1,1.35,0.72); bang.position.set(i*0.18,3.14,-0.43); bang.rotation.z=-i*0.13; person.add(bang);
+    }
+  } else if (hairStyle === 1) {
+    for (const side of [-1,1]) {
+      const lock = new THREE.Mesh(new THREE.SphereGeometry(0.2,12,10),hairColor);
+      lock.scale.set(0.8,1.8,0.8); lock.position.set(side*0.48,2.72,0.02); person.add(lock);
+    }
+    const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.28,12,10),hairColor);
+    fringe.scale.set(1.4,0.55,0.75); fringe.position.set(0,3.17,-0.42); person.add(fringe);
+  } else {
+    const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.3,12,10),hairColor);
+    fringe.scale.set(1.5,0.65,0.7); fringe.position.set(0.08,3.18,-0.42); person.add(fringe);
+  }
+  // Outfit: rounded torso, collar detail, sleeves and hands.
+  capsule(0.39,0.68,outfit,0,1.72,0);
+  const collar = new THREE.Mesh(new THREE.ConeGeometry(0.25,0.22,4),trim);
+  collar.rotation.y=Math.PI/4; collar.position.set(0,2.13,-0.02); person.add(collar);
+  const leftArm = capsule(0.16,0.52,outfit,-0.48,1.77,0);
+  const rightArm = capsule(0.16,0.52,outfit,0.48,1.77,0);
+  leftArm.rotation.z=-0.16; rightArm.rotation.z=0.16;
+  capsule(0.13,0.12,skin,-0.5,1.39,-0.01);
+  capsule(0.13,0.12,skin,0.5,1.39,-0.01);
+  // Small outfit accents: tie, bow, or cross-body strap.
+  if (look.accessory === 'tie') {
+    const tie = new THREE.Mesh(new THREE.ConeGeometry(0.1,0.42,4),trim);
+    tie.position.set(0,1.84,-0.35); tie.rotation.x=Math.PI; person.add(tie);
+  } else if (look.accessory === 'bow') {
+    for (const side of [-1,1]) {
+      const loop = new THREE.Mesh(new THREE.SphereGeometry(0.15,10,8),trim);
+      loop.scale.set(1.3,0.75,0.45); loop.position.set(side*0.17,3.52,-0.05); person.add(loop);
+    }
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.09,10,8),trim);
+    knot.position.set(0,3.52,-0.08); person.add(knot);
+  } else if (look.accessory === 'strap') {
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.12,1.1,0.1),trim);
+    strap.position.set(0.12,1.76,-0.34); strap.rotation.z=-0.42; person.add(strap);
+  }
+  // Short legs and chunky shoes complete the toy-like proportions.
+  const leftLeg = capsule(0.17,0.43,pants,-0.21,0.65,0);
+  const rightLeg = capsule(0.17,0.43,pants,0.21,0.65,0);
+  for (const side of [-1,1]) {
+    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.2,12,10),shoeMat);
+    shoe.scale.set(1.15,0.62,1.5); shoe.position.set(side*0.21,0.28,-0.1); person.add(shoe);
+  }
+  // Optional skirt overlay makes the cast more varied.
+  if (look.skirt) {
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.48,0.42,12),trim);
+    skirt.position.set(0,1.12,0); person.add(skirt);
   }
   person.position.set(x,0,z); scene.add(person);
-  pedestrians.push({person,phase,originX:x,originZ:z});
+  pedestrians.push({person,phase,originX:x,originZ:z,leftArm,rightArm,leftLeg,rightLeg});
 }
-makePerson(-18,5,0xff8acb,0);
-makePerson(18,7,0x6ee5ff,1.8);
-makePerson(-20,-34,0xffc46e,3.2);
-makePerson(20,36,0x9c8aff,4.4);
-makePerson(-94,12,0x70f5d0,2.4);
-makePerson(94,-16,0xff9cbe,5.1);
-
+makePerson(-18,5,0xff8acb,0,{hair:0x302238,hairStyle:1,accessory:'bow',skirt:true,trim:0xffd2e6,pants:0x76516d});
+makePerson(18,7,0x6ee5ff,1.8,{hair:0x171b2b,hairStyle:0,accessory:'strap',trim:0xe8faff,pants:0x394a70});
+makePerson(-20,-34,0xffc46e,3.2,{hair:0x5b3429,hairStyle:2,accessory:'tie',trim:0xfff0c9,pants:0x4d536b});
+makePerson(20,36,0x9c8aff,4.4,{hair:0x76523b,hairStyle:1,accessory:'bow',skirt:true,trim:0xf4dcff,pants:0x54466e});
+makePerson(-94,12,0x70f5d0,2.4,{hair:0x3c294d,hairStyle:3,accessory:'strap',trim:0xe2fff6,pants:0x344b58});
+makePerson(94,-16,0xff9cbe,5.1,{hair:0x8a4f35,hairStyle:0,accessory:'bow',skirt:true,trim:0xffe3ec,pants:0x694b62});
+makePerson(-60,18,0xffd36c,6.2,{hair:0x171b2b,hairStyle:2,accessory:'tie',trim:0xfff0c9,pants:0x38465f});
+makePerson(46,-18,0xb8a0ff,7.1,{hair:0x5b3429,hairStyle:3,accessory:'strap',trim:0xf0eaff,pants:0x46415d});
 // Shelves and counter silhouettes visible through the big shop windows.
 function addShopInterior(x,z) {
   for (let row=0;row<2;row++) {
@@ -359,7 +439,10 @@ function animateStreetLife(time, delta) {
   for (const p of pedestrians) {
     p.person.position.x=p.originX+Math.sin(time*0.45+p.phase)*2.2;
     p.person.position.z=p.originZ+Math.cos(time*0.38+p.phase)*1.8;
+    const step=Math.sin(time*5+p.phase)*0.32;
     p.person.position.y=Math.abs(Math.sin(time*3+p.phase))*0.07;
+    p.leftArm.rotation.x=step; p.rightArm.rotation.x=-step;
+    p.leftLeg.rotation.x=-step*0.65; p.rightLeg.rotation.x=step*0.65;
   }
 }
 
