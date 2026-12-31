@@ -68,3 +68,33 @@ h1 { margin: 0; font-size: clamp(22px, 6vw, 36px); letter-spacing: 4px; text-sha
 }
 
 .town-action{display:none;position:fixed;z-index:8;right:22px;bottom:max(30px,env(safe-area-inset-bottom));border:1px solid #7cecff;border-radius:14px;padding:14px 18px;color:#f3fcff;background:#132344ef;font-weight:800;letter-spacing:1px;box-shadow:0 0 22px #2adfff55;touch-action:manipulation}.town-exit{left:50%;right:auto;top:max(18px,env(safe-area-inset-top));bottom:auto;transform:translateX(-50%)}
+
+
+/* Episode 01 cinematic player */
+.episode-start,.episode-end{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:22px;background:linear-gradient(180deg,#080b1dbb,#080b1dee);backdrop-filter:blur(7px);color:#f6f4ff;text-align:center}
+.episode-start.hidden{display:none}
+.episode-start-card,.episode-end-card{width:min(92vw,460px);padding:34px 24px;border:1px solid #8b7bff88;border-radius:24px;background:linear-gradient(145deg,#171d3fee,#25163fee);box-shadow:0 0 48px #a45bff33}
+.episode-kicker{font-size:11px;letter-spacing:4px;color:#8ceaff;font-weight:800}
+.episode-start h2,.episode-end h2{font-size:clamp(30px,8vw,52px);line-height:1.02;letter-spacing:2px;margin:18px 0;text-shadow:0 0 24px #a45bff99}
+.episode-start-card>p:not(.episode-kicker),.episode-end-card>p:not(.episode-kicker){font-size:11px;letter-spacing:2px;color:#d5d6ff}
+.episode-start button,.episode-end button,.episode-controls button{border:1px solid #8ceaffaa;border-radius:12px;padding:13px 18px;background:linear-gradient(110deg,#276b91,#7046a0);color:white;font-weight:800;letter-spacing:1.2px;box-shadow:0 0 18px #38dfff33;touch-action:manipulation}
+.episode-start button{margin:20px 0 12px;width:100%;padding:16px}
+.episode-start small{display:block;color:#b7c6e8;font-size:11px}
+.episode-end{display:none}
+.episode-end.visible{display:grid}
+.episode-end button{margin:8px 5px}
+.episode-hud{position:fixed;inset:0;z-index:15;display:none;pointer-events:none;color:#fff}
+.episode-hud.visible{display:block}
+.episode-top{position:absolute;top:max(16px,env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 13px;border:1px solid #a5eaff55;border-radius:13px;background:#10182dcc;backdrop-filter:blur(8px);font-size:10px;font-weight:800;letter-spacing:1px;text-shadow:0 1px 4px #000}
+#episode-clock{white-space:nowrap;color:#9ceaff;font-variant-numeric:tabular-nums}
+.episode-caption{position:absolute;left:7%;right:7%;bottom:112px;min-height:42px;display:grid;place-items:center;text-align:center;padding:13px 16px;border-radius:14px;background:#080b1dcc;border:1px solid #b8c7ff55;color:#fff;font-size:clamp(14px,3.6vw,19px);font-weight:650;line-height:1.4;text-shadow:0 1px 4px #000}
+.episode-alert{position:absolute;top:24%;left:50%;transform:translateX(-50%) scale(.92);width:min(86vw,390px);padding:17px 15px;border:2px solid #ff587e;border-radius:12px;background:#210d25ed;color:#ff668d;text-align:center;font-weight:900;letter-spacing:2px;font-size:clamp(14px,4vw,21px);box-shadow:0 0 32px #ff2e6c77;opacity:0;transition:opacity .2s,transform .2s}
+.episode-alert.show{opacity:1;transform:translateX(-50%) scale(1);animation:alertPulse 1.2s infinite alternate}
+.episode-alert span{display:inline-block;margin-top:8px;color:#fff;font-size:clamp(11px,3vw,15px);line-height:1.5;letter-spacing:1px}
+.episode-phone{position:absolute;right:16px;top:34%;width:min(66vw,250px);padding:16px 12px;border:2px solid #8ceaff;border-radius:16px;background:#101c35f2;color:#b9f5ff;text-align:center;font-size:clamp(11px,3vw,14px);font-weight:900;letter-spacing:1.4px;box-shadow:0 0 28px #28dfff66;opacity:0;transform:translateX(15px);transition:opacity .2s,transform .2s}
+.episode-phone.show{opacity:1;transform:translateX(0)}
+.episode-controls{position:absolute;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:8px;pointer-events:auto}
+.episode-controls button{padding:10px 12px;font-size:10px;background:#111c37eF}
+.cinematic-mode .title-card,.cinematic-mode .hint,.cinematic-mode .joystick,.cinematic-mode .town-action{display:none!important}
+@keyframes alertPulse{from{box-shadow:0 0 14px #ff2e6c55}to{box-shadow:0 0 36px #ff2e6cbb}}
+@media(max-width:420px){.episode-top{font-size:8px}.episode-controls{gap:5px}.episode-controls button{padding:9px 8px;font-size:9px}.episode-caption{bottom:105px}}
