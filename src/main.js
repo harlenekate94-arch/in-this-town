@@ -29,6 +29,9 @@ const fill = new THREE.PointLight(0x6b9dff, 95, 180);
 fill.position.set(0, 38, -55);
 scene.add(fill);
 
+const solidAreas = [];
+function addSolid(x,z,w,d) { solidAreas.push({x,z,halfW:w/2,halfD:d/2}); }
+
 const mat = (color, emissive = 0x000000, intensity = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.12, emissive, emissiveIntensity: intensity });
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), mat(0x343b5c));
@@ -84,6 +87,7 @@ function tower(x, z, w, d, h, index) {
   const color = facadeColors[index % facadeColors.length];
   const accent = neonColors[index % neonColors.length];
   box(w, h, d, mat(color), x, base, z);
+  addSolid(x,z,w+1.2,d+1.2);
   // Recessed-looking facade panels and many individual lit windows.
   box(w + 0.5, 0.55, d + 0.5, mat(0x252b4d), x, base + h, z, false);
   const cols = Math.max(3, Math.floor(w / 1.7));
@@ -156,13 +160,14 @@ trafficSignal(-13,-13); trafficSignal(13,13);
 
 // A few low-rise storefronts add life to the street edge.
 function shop(x,z,accent) {
+  addSolid(x,z,10.2,8.2);
   box(9,5,7,mat(0x586080),x,0.2,z);
   box(9.4,0.45,7.4,mat(0x313a5d),x,5.2,z);
   box(6.8,2.5,0.14,mat(0x9ceaff,0x38cfff,0.55),x,1.2,z-3.58,false);
   line(7.8,0.16,0.15,accent,x,4.4,z-3.72);
   box(3.2,1.05,0.2,mat(0x252945,accent,0.8),x,5.7,z-3.7,false);
 }
-shop(-26,-25,0xff62d5); shop(27,-25,0x28e7ff); shop(-26,26,0xffb45e); shop(27,26,0x8d8aff);
+shop(-34,-34,0xff62d5); shop(34,-34,0x28e7ff); shop(-34,34,0xffb45e); shop(34,34,0x8d8aff);
 
 // Low-rise neighbourhoods: compact homes, cafes and corner stores around the skyline.
 const houseColors = [0x8b7790, 0x6d8790, 0xa17d78, 0x7885a5, 0x9a8b72];
@@ -172,6 +177,7 @@ function smallHouse(x, z, color, accent, facing = 'front') {
   const width = 8 + rand() * 2.5;
   const depth = 7 + rand() * 2;
   const height = 3.8 + rand() * 1.1;
+  addSolid(x,z,width+1.5,depth+1.5);
   const frontZ = facing === 'front' ? z - depth / 2 - 0.09 : z + depth / 2 + 0.09;
   box(width, height, depth, mat(color), x, 0.22, z);
   // Sloped-looking roof made from a broad roof cap and raised ridge.
@@ -285,8 +291,8 @@ function addShopInterior(x,z) {
   }
   box(2.5,0.85,1.0,mat(0x856b83),x+2.5,0.45,z-2.1,false);
 }
-addShopInterior(-26,-25);
-addShopInterior(27,-25);
+addShopInterior(-34,-34);
+addShopInterior(34,-34);
 addShopInterior(-92,5);
 addShopInterior(92,-5);
 
@@ -321,6 +327,8 @@ haze.position.set(-65, 28, -80); scene.add(haze);
 
 // Walkable town exploration: keyboard on desktop, touch joystick on mobile.
 const player = new THREE.Vector3(0, 5.2, 22);
+let insideStore = false;
+const exteriorSpawn = new THREE.Vector3();
 let yaw = 0;
 let pitch = -0.06;
 const keys = {};
@@ -395,6 +403,21 @@ function releaseJoystick() {
 ring.addEventListener('pointerup', releaseJoystick);
 ring.addEventListener('pointercancel', releaseJoystick);
 
+// Shared enterable convenience-store interior, built away from the exterior town.
+const interiorOrigin = new THREE.Vector3(300,0,0);
+function interiorBox(w,h,d,material,x,y,z) { const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material); m.position.set(300+x,y+h/2,z); m.castShadow=true; m.receiveShadow=true; scene.add(m); }
+interiorBox(18,.35,16,mat(0x77758c),0,0,0);
+interiorBox(18,7,.35,mat(0x5b5e7d),0,0,-8); interiorBox(.35,7,16,mat(0x5b5e7d),-9,0,0); interiorBox(.35,7,16,mat(0x5b5e7d),9,0,0); interiorBox(18,7,.35,mat(0x5b5e7d),0,0,8);
+interiorBox(18,.25,16,mat(0x343b5d),0,7,0);
+for (const side of [-1,1]) { for(let level=0;level<4;level++) { interiorBox(.5,.12,5.2,mat(0xb9c7df),side*5.65,.8+level*.9,-2.4); for(let item=0;item<5;item++){ const colors=[0xffb45e,0x70f5d0,0xff62d5,0x8d8aff]; const m=new THREE.Mesh(new THREE.BoxGeometry(.48,.55,.55),mat(colors[(item+level)%4],colors[(item+level)%4],.25)); m.position.set(300+side*5.65,1.15+level*.9,-4.6+item*1.05); scene.add(m); } } }
+interiorBox(4.5,1.2,1.4,mat(0x8b6f83),0,.2,4.2);
+const enterButton=document.createElement('button'); enterButton.className='town-action'; enterButton.textContent='ENTER SHOP';
+const exitButton=document.createElement('button'); exitButton.className='town-action town-exit'; exitButton.textContent='EXIT SHOP'; app.append(enterButton,exitButton);
+function nearShop(){ return [[-34,-34],[34,-34],[-34,34],[34,34],[-92,5],[92,-5]].some(([x,z])=>Math.hypot(player.x-x,player.z-z)<10); }
+function syncShopButtons(){ enterButton.style.display=!insideStore&&nearShop()?'block':'none'; exitButton.style.display=insideStore?'block':'none'; }
+enterButton.addEventListener('click',()=>{ if(!nearShop())return; exteriorSpawn.copy(player); insideStore=true; player.set(300,1.8,5.8); yaw=Math.PI; pitch=0; syncShopButtons(); updateWalkCamera(); });
+exitButton.addEventListener('click',()=>{ insideStore=false; player.copy(exteriorSpawn); pitch=-.06; syncShopButtons(); updateWalkCamera(); });
+
 // Walk at street level and keep the camera inside the town bounds.
 const clock = new THREE.Clock();
 function updateWalk(delta) {
@@ -404,10 +427,20 @@ function updateWalk(delta) {
   const rightDir = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const direction = forwardDir.multiplyScalar(forward).add(rightDir.multiplyScalar(sideways));
   if (direction.lengthSq() > 1) direction.normalize();
-  player.addScaledVector(direction, delta * 13);
-  player.x = THREE.MathUtils.clamp(player.x, -122, 122);
-  player.z = THREE.MathUtils.clamp(player.z, -122, 122);
+  const next = player.clone().addScaledVector(direction, delta * 13);
+  if (!insideStore) {
+    next.x = THREE.MathUtils.clamp(next.x, -122, 122);
+    next.z = THREE.MathUtils.clamp(next.z, -122, 122);
+    const r = 1.05;
+    const blocked = solidAreas.some(a => next.x+r>a.x-a.halfW && next.x-r<a.x+a.halfW && next.z+r>a.z-a.halfD && next.z-r<a.z+a.halfD);
+    if (!blocked) player.copy(next);
+  } else {
+    player.copy(next);
+    player.x = THREE.MathUtils.clamp(player.x,292,308);
+    player.z = THREE.MathUtils.clamp(player.z,-7,7);
+  }
   updateWalkCamera();
+  syncShopButtons();
 }
 
 function animate() { requestAnimationFrame(animate); const delta=clock.getDelta(); updateWalk(delta); animateStreetLife(clock.elapsedTime,delta); renderer.render(scene,camera); }
