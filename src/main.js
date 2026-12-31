@@ -682,57 +682,112 @@ function updateEpisode(delta) {
   if (episodePaused || episodeComplete) return;
   episodeTime=Math.min(165,episodeTime+delta);
   const t=episodeTime;
-  const fadeIn=THREE.MathUtils.smoothstep(t,0,4);
-  let camX=0,camY=6,camZ=18,targetX=0,targetY=2,targetZ=5;
-  let miaX=-18,miaZ=5,strangerX=15,strangerZ=5;
+  const smooth=(a,b,v)=>THREE.MathUtils.smoothstep(v,a,b);
+  let miaX=-18,miaZ=15,strangerX=15,strangerZ=4;
+  let camX=0,camY=5,camZ=18,targetX=0,targetY=2,targetZ=0;
   let sceneName='SCENE 1 · JUST AN ORDINARY DAY';
+  let shotName='ESTABLISHING SHOT';
   alertLabel.classList.remove('show'); phoneLabel.classList.remove('show');
   alertLabel.textContent=''; phoneLabel.textContent='';
+
+  // SCENE 1: a moving follow shot, then a side profile and a gentle close-up.
   if(t<35){
-    const walk=THREE.MathUtils.smoothstep(t,5,32);
-    miaX=lerp(-18,-8,walk);
-    camX=miaX-5; camY=5.1; camZ=13.5; targetX=miaX; targetY=2.2; targetZ=4.5;
+    const walk=smooth(4,31,t);
+    miaZ=lerp(15,-7,walk);
+    const step=t*8.5;
+    miaMotion.leftLeg.rotation.x=Math.sin(step)*0.52;
+    miaMotion.rightLeg.rotation.x=-Math.sin(step)*0.52;
+    miaMotion.leftArm.rotation.x=-Math.sin(step)*0.42;
+    miaMotion.rightArm.rotation.x=Math.sin(step)*0.42;
+    miaActor.position.y=Math.abs(Math.sin(step*2))*0.075;
     miaActor.rotation.y=0;
-    miaMotion.leftArm.rotation.x=Math.sin(t*5)*0.22;
-    miaMotion.rightArm.rotation.x=-Math.sin(t*5)*0.22;
-    miaActor.position.y=Math.abs(Math.sin(t*4))*0.045;
-  } else if(t<75){
+    if(t<10){
+      shotName='WIDE ESTABLISHING SHOT';
+      camX=lerp(-8,-12,smooth(0,10,t)); camY=7.5; camZ=lerp(28,23,smooth(0,10,t));
+      targetX=-14; targetY=2.1; targetZ=5;
+    } else if(t<23){
+      shotName='SIDE TRACKING SHOT';
+      camX=-11; camY=4.2; camZ=miaZ+7.5; targetX=miaX; targetY=2.0; targetZ=miaZ-1.5;
+    } else {
+      shotName='FRONT THREE-QUARTER CLOSE-UP';
+      camX=-13.5; camY=4.0; camZ=miaZ-6.5; targetX=miaX; targetY=2.65; targetZ=miaZ;
+    }
+  }
+  // SCENE 2: hard cinematic cuts between the warning, crowd and Mia's phone.
+  else if(t<75){
     sceneName='SCENE 2 · THE WARNING';
-    miaX=-8; camX=-13; camY=5.4; camZ=13; targetX=-4; targetY=2.3; targetZ=5;
+    miaZ=-7; miaMotion.leftLeg.rotation.x=0; miaMotion.rightLeg.rotation.x=0;
+    miaMotion.leftArm.rotation.x=0; miaMotion.rightArm.rotation.x=0;
+    miaActor.position.y=0;
+    if(t<45){
+      shotName='LOW-ANGLE BILLBOARD SHOT';
+      camX=-5; camY=3.1; camZ=-2; targetX=-4; targetY=9; targetZ=-13;
+    } else if(t<54){
+      shotName='REACTION TWO-SHOT';
+      camX=-14; camY=4.2; camZ=1; targetX=-8; targetY=2.2; targetZ=-5;
+    } else {
+      shotName='PHONE INSERT / OVER-SHOULDER';
+      camX=-11.5; camY=4.0; camZ=-11; targetX=-9; targetY=2.7; targetZ=-7;
+    }
     alertLabel.innerHTML='⚠ WARNING<br><span>ONE PERSON IN THIS TOWN<br>DOES NOT EXIST.</span>';
     alertLabel.classList.add('show');
     if(t>53){ phoneLabel.textContent='IDENTITY NOT FOUND'; phoneLabel.classList.add('show'); }
-    miaActor.rotation.y=0;
-    miaActor.rotation.z=Math.sin(t*8)*0.025;
-  } else if(t<125){
+    miaActor.rotation.y=t>53?Math.PI*0.9:0.18;
+    miaActor.rotation.z=Math.sin(t*8)*0.018;
+  }
+  // SCENE 3: reveal the stranger, push in, then cut to an over-the-shoulder exchange.
+  else if(t<125){
     sceneName='SCENE 3 · THE STRANGER';
-    const approach=THREE.MathUtils.smoothstep(t,83,111);
-    miaX=-7; strangerX=lerp(15,1.8,approach);
-    camX=lerp(1,0,approach); camY=5.5; camZ=18; targetX=-1.5; targetY=2.1; targetZ=5;
-    miaActor.rotation.y=-Math.PI/2; strangerActor.rotation.y=Math.PI/2;
-    strangerMotion.leftArm.rotation.x=Math.sin(t*3)*0.12;
-    strangerMotion.rightArm.rotation.x=-Math.sin(t*3)*0.12;
-  } else {
+    miaZ=-7; strangerZ=-7;
+    const approach=smooth(83,111,t);
+    strangerX=lerp(15,1.8,approach);
+    miaActor.rotation.y=-Math.PI/2;
+    strangerActor.rotation.y=Math.PI/2;
+    if(t<88){
+      shotName='MYSTERY REVEAL / LONG LENS';
+      camX=8; camY=4.5; camZ=-16; targetX=8; targetY=2.4; targetZ=-7;
+    } else if(t<104){
+      shotName='SLOW DOLLY-IN TWO-SHOT';
+      camX=lerp(4,0,approach); camY=4.1; camZ=-17; targetX=-2; targetY=2.2; targetZ=-7;
+    } else {
+      shotName='OVER-THE-SHOULDER CLOSE-UP';
+      camX=-2.5; camY=4.1; camZ=-12.2; targetX=-6.5; targetY=2.8; targetZ=-7;
+    }
+    strangerMotion.leftArm.rotation.x=Math.sin(t*3)*0.1;
+    strangerMotion.rightArm.rotation.x=-Math.sin(t*3)*0.1;
+  }
+  // SCENE 4: close-ups, phone insert, then dramatic pull-back to black/end card.
+  else {
     sceneName='SCENE 4 · THE TWIST';
-    miaX=-7; strangerX=1.8;
-    const close=THREE.MathUtils.smoothstep(t,126,136);
-    camX=lerp(-4.5,-7.8,close); camY=lerp(5,4.1,close); camZ=lerp(15,9,close);
-    targetX=-7; targetY=2.85; targetZ=5;
+    miaZ=-7; strangerX=1.8; strangerZ=-7;
+    miaMotion.leftArm.rotation.x=0.08; miaMotion.rightArm.rotation.x=-0.08;
+    const close=smooth(126,136,t);
+    if(t<139){
+      shotName='MIA EMOTIONAL CLOSE-UP';
+      camX=lerp(-10,-14,close); camY=lerp(4.2,3.45,close); camZ=-13.5;
+      targetX=-7; targetY=2.85; targetZ=-7;
+    } else if(t<153){
+      shotName='PHONE MESSAGE INSERT';
+      camX=-10.5; camY=3.4; camZ=-10.8; targetX=-8.2; targetY=2.4; targetZ=-7;
+    } else {
+      shotName='FINAL DRAMATIC TWO-SHOT';
+      camX=lerp(-10, -19, smooth(153,164,t)); camY=lerp(4.2,7,smooth(153,164,t)); camZ=-17;
+      targetX=-3; targetY=2.2; targetZ=-7;
+    }
     alertLabel.innerHTML='SYSTEM ALERT<br><span>SUBJECT MIA: DELETION IN PROGRESS.</span>';
     alertLabel.classList.add('show');
     phoneLabel.textContent='SUBJECT MIA: DELETION IN PROGRESS'; phoneLabel.classList.add('show');
-    miaActor.rotation.y=Math.PI; miaActor.rotation.z=Math.sin(t*13)*0.045;
+    miaActor.rotation.y=Math.PI; miaActor.rotation.z=Math.sin(t*13)*0.035;
     strangerActor.rotation.y=Math.PI/2;
+    strangerMotion.rightArm.rotation.z=lerp(0.16,-0.65,smooth(140,150,t));
   }
   miaActor.position.x=miaX; miaActor.position.z=miaZ;
   strangerActor.position.x=strangerX; strangerActor.position.z=strangerZ;
-  const bob=Math.sin(t*3)*0.025;
-  miaActor.position.y+=bob;
   camera.position.set(camX,camY,camZ);
   camera.lookAt(targetX,targetY,targetZ);
   const line=subtitles.find(item=>t>=item[0]&&t<=item[1]);
   captionLabel.textContent=line?line[2]:'';
-  sceneLabel.textContent=sceneName;
+  sceneLabel.textContent=sceneName+' · '+shotName;
   const secs=Math.floor(t);
   clockLabel.textContent=String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0')+' / 02:45';
   if(t>=165){
