@@ -233,28 +233,97 @@ beacon.position.set(0, 68, -5); scene.add(beacon);
 const haze = new THREE.PointLight(0xff70ce, 65, 190);
 haze.position.set(-65, 28, -80); scene.add(haze);
 
-// Drag to look around; pinch or wheel to zoom.
-let dragging = false, lastX = 0, lastY = 0;
-let yaw = 0, pitch = 0.2, distance = 49;
-const target = new THREE.Vector3(0, 10, -13);
-function updateCamera() {
-  pitch = THREE.MathUtils.clamp(pitch, 0.08, 1.15);
-  distance = THREE.MathUtils.clamp(distance, 22, 155);
-  camera.position.set(target.x + distance*Math.sin(yaw)*Math.cos(pitch), target.y + distance*Math.sin(pitch), target.z + distance*Math.cos(yaw)*Math.cos(pitch));
-  camera.lookAt(target);
-}
-updateCamera();
-renderer.domElement.addEventListener('pointerdown', e => { dragging=true; lastX=e.clientX; lastY=e.clientY; renderer.domElement.setPointerCapture(e.pointerId); });
-renderer.domElement.addEventListener('pointermove', e => {
-  if (!dragging) return;
-  yaw -= (e.clientX-lastX)*0.006;
-  pitch += (e.clientY-lastY)*0.004;
-  lastX=e.clientX; lastY=e.clientY; updateCamera();
-});
-renderer.domElement.addEventListener('pointerup', () => dragging=false);
-renderer.domElement.addEventListener('pointercancel', () => dragging=false);
-renderer.domElement.addEventListener('wheel', e => { distance += e.deltaY*0.055; updateCamera(); }, {passive:true});
+// Walkable town exploration: keyboard on desktop, touch joystick on mobile.
+const player = new THREE.Vector3(0, 5.2, 22);
+let yaw = 0;
+let pitch = -0.06;
+const keys = {};
+const move = { x: 0, y: 0 };
+let lookPointer = null;
+let lastLookX = 0, lastLookY = 0;
 
-function animate() { requestAnimationFrame(animate); renderer.render(scene,camera); }
+function updateWalkCamera() {
+  camera.position.copy(player);
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+}
+updateWalkCamera();
+
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+addEventListener('blur', () => { Object.keys(keys).forEach(k => keys[k] = false); move.x = 0; move.y = 0; });
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  // Drag anywhere on the scene to look around. Joystick is a separate overlay.
+  lookPointer = e.pointerId;
+  lastLookX = e.clientX;
+  lastLookY = e.clientY;
+  renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (lookPointer !== e.pointerId) return;
+  yaw -= (e.clientX - lastLookX) * 0.0045;
+  pitch -= (e.clientY - lastLookY) * 0.0035;
+  pitch = THREE.MathUtils.clamp(pitch, -1.15, 1.15);
+  lastLookX = e.clientX;
+  lastLookY = e.clientY;
+});
+renderer.domElement.addEventListener('pointerup', () => lookPointer = null);
+renderer.domElement.addEventListener('pointercancel', () => lookPointer = null);
+
+// Touch joystick for walking on phones and tablets.
+const joystick = document.createElement('div');
+joystick.className = 'joystick';
+joystick.innerHTML = '<div class="joystick-ring"><div class="joystick-knob"></div></div><div class="joystick-label">MOVE</div>';
+app.appendChild(joystick);
+const ring = joystick.querySelector('.joystick-ring');
+const knob = joystick.querySelector('.joystick-knob');
+let joystickPointer = null;
+function setJoystick(e) {
+  const rect = ring.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const dx = e.clientX - cx;
+  const dy = e.clientY - cy;
+  const max = rect.width * 0.32;
+  const length = Math.min(max, Math.hypot(dx, dy));
+  const angle = Math.atan2(dy, dx);
+  const x = Math.cos(angle) * length;
+  const y = Math.sin(angle) * length;
+  knob.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  move.x = x / max;
+  move.y = y / max;
+}
+ring.addEventListener('pointerdown', e => {
+  joystickPointer = e.pointerId;
+  ring.setPointerCapture(e.pointerId);
+  setJoystick(e);
+});
+ring.addEventListener('pointermove', e => { if (e.pointerId === joystickPointer) setJoystick(e); });
+function releaseJoystick() {
+  joystickPointer = null;
+  move.x = 0; move.y = 0;
+  knob.style.transform = 'translate(0px,0px)';
+}
+ring.addEventListener('pointerup', releaseJoystick);
+ring.addEventListener('pointercancel', releaseJoystick);
+
+// Walk at street level and keep the camera inside the town bounds.
+const clock = new THREE.Clock();
+function updateWalk(delta) {
+  const forward = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) - move.y;
+  const sideways = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + move.x;
+  const forwardDir = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+  const rightDir = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  const direction = forwardDir.multiplyScalar(forward).add(rightDir.multiplyScalar(sideways));
+  if (direction.lengthSq() > 1) direction.normalize();
+  player.addScaledVector(direction, delta * 13);
+  player.x = THREE.MathUtils.clamp(player.x, -122, 122);
+  player.z = THREE.MathUtils.clamp(player.z, -122, 122);
+  updateWalkCamera();
+}
+
+function animate() { requestAnimationFrame(animate); updateWalk(clock.getDelta()); renderer.render(scene,camera); }
 animate();
 addEventListener('resize', () => { camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
