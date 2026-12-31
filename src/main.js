@@ -406,6 +406,23 @@ makePerson(94,-16,0xff9cbe,5.1,{hair:0x8a4f35,hairStyle:0,accessory:'bow',skirt:
 makePerson(-60,18,0xffd36c,6.2,{hair:0x171b2b,hairStyle:2,accessory:'tie',trim:0xfff0c9,pants:0x38465f});
 makePerson(46,-18,0xb8a0ff,7.1,{hair:0x5b3429,hairStyle:3,accessory:'strap',trim:0xf0eaff,pants:0x46415d});
 
+// Extra plaza crowd for cinematic scenes: a busier, lived-in town square.
+const plazaCrowdLooks = [
+  {hair:0x302238,hairStyle:0,accessory:'bow',skirt:true,trim:0xffd2e6,pants:0x76516d},
+  {hair:0x5b3429,hairStyle:1,accessory:'tie',trim:0xfff0c9,pants:0x4d536b},
+  {hair:0x171b2b,hairStyle:2,accessory:'strap',trim:0xe8faff,pants:0x394a70},
+  {hair:0x76523b,hairStyle:3,accessory:'bow',skirt:true,trim:0xf4dcff,pants:0x54466e}
+];
+const plazaCrowdPositions = [
+  [-29,10],[-25,15],[-22,20],[-8,12],[-5,17],[2,11],[7,17],[12,22],
+  [-31,-1],[-24,-5],[-7,-2],[4,-5],[13,1],[-14,23],[0,26],[18,12],
+  [-35,19],[20,-3]
+];
+plazaCrowdPositions.forEach(([x,z],i) => {
+  const look = plazaCrowdLooks[i % plazaCrowdLooks.length];
+  makePerson(x,z,[0xff8acb,0x6ee5ff,0xffc46e,0x9c8aff,0x70f5d0,0xff9cbe][i % 6],i*0.73,look);
+});
+
 // Episode 01 lead actors: reuse the same cute character builder, but keep
 // these two out of the town's ambient pedestrian wandering.
 const miaActor = makePerson(-18,5,0xff8acb,0,{hair:0x302238,hairStyle:1,accessory:'bow',skirt:true,trim:0xffd2e6,pants:0x76516d});
@@ -656,7 +673,7 @@ function startEpisode() {
   app.classList.add('cinematic-mode');
   episodeStart.classList.add('hidden'); episodeEnd.classList.remove('visible');
   episodeHud.classList.add('visible');
-  episodePeople.forEach(p=>p.person.visible=false);
+  episodePeople.forEach(p=>p.person.visible=true);
   resetEpisodeActors();
   player.set(0,5,25); yaw=0; pitch=0;
   pauseButton.textContent='PAUSE';
@@ -709,8 +726,10 @@ function updateEpisode(delta) {
       shotName='SIDE TRACKING SHOT';
       camX=-11; camY=4.2; camZ=miaZ+7.5; targetX=miaX; targetY=2.0; targetZ=miaZ-1.5;
     } else {
-      shotName='FRONT THREE-QUARTER CLOSE-UP';
-      camX=-13.5; camY=4.0; camZ=miaZ-6.5; targetX=miaX; targetY=2.65; targetZ=miaZ;
+      shotName='MIA SPEAKING · FACE-FOCUSED CLOSE-UP';
+      // During Mia's line, hold the lens on her face instead of the town.
+      camX=miaX-1.15; camY=3.25; camZ=miaZ-5.4;
+      targetX=miaX; targetY=2.88; targetZ=miaZ;
     }
   }
   // SCENE 2: hard cinematic cuts between the warning, crowd and Mia's phone.
@@ -780,6 +799,21 @@ function updateEpisode(delta) {
     miaActor.rotation.y=Math.PI; miaActor.rotation.z=Math.sin(t*13)*0.035;
     strangerActor.rotation.y=Math.PI/2;
     strangerMotion.rightArm.rotation.z=lerp(0.16,-0.65,smooth(140,150,t));
+  }
+  // Keep the plaza crowd alive while the episode camera is running.
+  if (t < 35) {
+    for (let i=0;i<episodePeople.length;i++) {
+      const p=episodePeople[i];
+      const phase=p.phase;
+      const step=Math.sin(t*4.2+phase)*0.2;
+      p.person.position.y=Math.abs(Math.sin(t*2.7+phase))*0.045;
+      p.leftArm.rotation.x=step; p.rightArm.rotation.x=-step;
+      p.leftLeg.rotation.x=-step*0.55; p.rightLeg.rotation.x=step*0.55;
+      if (i >= 8) {
+        p.person.position.x=p.originX+Math.sin(t*0.34+phase)*0.75;
+        p.person.position.z=p.originZ+Math.cos(t*0.29+phase)*0.55;
+      }
+    }
   }
   miaActor.position.x=miaX; miaActor.position.z=miaZ;
   strangerActor.position.x=strangerX; strangerActor.position.z=strangerZ;
