@@ -164,6 +164,66 @@ function shop(x,z,accent) {
 }
 shop(-26,-25,0xff62d5); shop(27,-25,0x28e7ff); shop(-26,26,0xffb45e); shop(27,26,0x8d8aff);
 
+// Low-rise neighbourhoods: compact homes, cafes and corner stores around the skyline.
+const houseColors = [0x8b7790, 0x6d8790, 0xa17d78, 0x7885a5, 0x9a8b72];
+const shopColors = [0xff62d5, 0x28e7ff, 0xffb45e, 0x8d8aff, 0x70f5d0];
+
+function smallHouse(x, z, color, accent, facing = 'front') {
+  const width = 8 + rand() * 2.5;
+  const depth = 7 + rand() * 2;
+  const height = 3.8 + rand() * 1.1;
+  const frontZ = facing === 'front' ? z - depth / 2 - 0.09 : z + depth / 2 + 0.09;
+  box(width, height, depth, mat(color), x, 0.22, z);
+  // Sloped-looking roof made from a broad roof cap and raised ridge.
+  box(width + 0.7, 0.42, depth + 0.7, mat(0x343b5d), x, height + 0.22, z);
+  box(width * 0.52, 0.22, 0.38, mat(0x596080), x, height + 0.57, z);
+  // Warm front windows and a clearly visible entrance.
+  for (const side of [-1, 1]) {
+    box(1.55, 1.45, 0.12, mat(0xffd9a8, 0xffb65c, 0.75), x + side * 2.35, 1.55, frontZ, false);
+    box(0.09, 1.55, 0.1, mat(0x343b5d), x + side * 2.35, 1.5, frontZ - 0.08, false);
+  }
+  box(1.25, 2.15, 0.18, mat(0x34304e), x, 0.22, frontZ - 0.03, false);
+  box(0.14, 0.14, 0.12, mat(0xffd36c, 0xffb83e, 1.4), x + 0.38, 1.2, frontZ - 0.15, false);
+  line(width + 0.2, 0.16, 0.14, accent, x, height - 0.25, frontZ - 0.13);
+  // Small garden wall and planter.
+  box(width + 1.4, 0.6, 0.35, mat(0x58617b), x, 0.22, frontZ - 2.1, false);
+  box(1.5, 0.45, 1.1, mat(0x315d58), x - 3.4, 0.22, z - 1, false);
+}
+
+function cornerStore(x, z, accent) {
+  box(10, 4.8, 8, mat(0x69728e), x, 0.22, z);
+  box(10.5, 0.5, 8.5, mat(0x343b5d), x, 5.02, z);
+  // Wide shopfront glazing, door and striped awning.
+  box(7.8, 2.65, 0.13, mat(0x9ceaff, 0x38cfff, 0.65), x, 1.25, z - 4.08, false);
+  box(1.25, 2.7, 0.18, mat(0x30334f), x + 3.55, 1.2, z - 4.17, false);
+  box(9.4, 0.38, 1.05, mat(accent, accent, 0.45), x, 4.25, z - 4.35, false);
+  for (let i = -3; i <= 3; i++) {
+    box(0.08, 0.38, 1.08, mat(0xfff0dc), x + i * 1.25, 4.25, z - 4.4, false);
+  }
+  box(5.2, 1.05, 0.18, mat(0x242b48, accent, 0.8), x, 5.65, z - 4.12, false);
+  line(4.3, 0.1, 0.12, accent, x, 6.18, z - 4.24);
+  // Side wall windows make the store feel like a real corner building.
+  box(0.12, 1.8, 2.4, mat(0xffd9a8, 0xffb65c, 0.55), x + 5.08, 1.8, z + 1.2, false);
+}
+
+// Two small residential and retail pockets at the edge of downtown.
+const neighbourhoodSpots = [
+  [-108,-92],[-108,-72],[-108,-50],[-108,48],[-108,70],[-108,92],
+  [108,-92],[108,-70],[108,-48],[108,48],[108,70],[108,92],
+  [-88,-108],[-62,-108],[-36,-108],[36,-108],[62,-108],[88,-108],
+  [-88,108],[-62,108],[-36,108],[36,108],[62,108],[88,108]
+];
+neighbourhoodSpots.forEach(([x,z], i) => {
+  if (i % 4 === 1) cornerStore(x, z, shopColors[i % shopColors.length]);
+  else smallHouse(x, z, houseColors[i % houseColors.length], shopColors[i % shopColors.length]);
+});
+
+// A few standalone kiosks and cafes soften the transition from skyscrapers to homes.
+cornerStore(-92, 5, 0xff62d5);
+cornerStore(92, -5, 0x28e7ff);
+smallHouse(-92, 27, 0x8c819f, 0xffb45e);
+smallHouse(92, -28, 0x7b8e9b, 0x70f5d0);
+
 // Central landmark tower, with a glowing crown.
 tower(0, -5, 12, 12, 63, 101);
 const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(2.1, 0), mat(0xff62d5,0xff168e,2.4));
